@@ -1,0 +1,38 @@
+image:
+  tag: "v2.1.3"
+imagePullSecrets:
+  - name: omnitrust-registry
+
+env:
+  - name: OTPKI_AUTH_DEFAULT_PROVIDER_ISSUER_URL
+    value: https://pki.example.com/kc/realms/otpki
+envFrom:
+  - secretRef:
+      name: otpki-env
+
+volumes:
+  - name: tmp
+    emptyDir: {}
+volumeMounts:
+  - name: tmp
+    mountPath: /tmp
+
+httpRoute:
+  enabled: true
+  hostnames: [pki.example.com]
+  parentRefs:
+    - name: gateway
+      sectionName: https
+
+migrations:
+  podSecurityContext:
+    fsGroup: 65532
+  securityContext:
+    runAsUser: 65532
+    runAsGroup: 65532
+  env:
+    - name: ATLAS_DB_URL
+      valueFrom:
+        secretKeyRef:
+          name: otpki-migrations
+          key: database-url

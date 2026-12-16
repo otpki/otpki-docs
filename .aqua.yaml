@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/aquaproj/aqua/main/json-schema/aqua-yaml.json
+
+registries:
+  - type: standard
+    ref: v4.605.0 # renovate: depName=aquaproj/aqua-registry
+
+packages:
+  # List npm first so Aqua uses this version ahead of the copy bundled with Node.
+  - name: npm/cli@v12.2.3
+  - name: nodejs/node@v26.13.0 # Match the Node.js version in otpki-ee.
+  - name: bufbuild/buf@v1.76.0
+  - name: connectrpc/protoc-gen-connect-openapi@v0.31.0

@@ -1,38 +1,30 @@
-import React from 'react';
-import clsx from 'clsx';
 import {
   ErrorCauseBoundary,
   ThemeClassNames,
-  useThemeConfig,
+  useThemeConfig
 } from '@docusaurus/theme-common';
 import {
   splitNavbarItems,
-  useNavbarMobileSidebar,
+  useNavbarMobileSidebar
 } from '@docusaurus/theme-common/internal';
-import NavbarItem from '@theme/NavbarItem';
 import NavbarColorModeToggle from '@theme/Navbar/ColorModeToggle';
 import NavbarLogo from '@theme/Navbar/Logo';
 import NavbarMobileSidebarToggle from '@theme/Navbar/MobileSidebar/Toggle';
 import NavbarSearch from '@theme/Navbar/Search';
+import NavbarItem, {type Props as NavbarItemConfig} from '@theme/NavbarItem';
 import SearchBar from '@theme/SearchBar';
+import clsx from 'clsx';
+import React from 'react';
 
 import styles from './styles.module.css';
 
 export const NAVBAR_BREADCRUMB_SLOT_ID = 'navbar-doc-breadcrumb';
 
 function useNavbarItems() {
-  return useThemeConfig().navbar.items;
+  return useThemeConfig().navbar.items as NavbarItemConfig[];
 }
 
-function NavbarItems({
-  items,
-}: {
-  items: typeof useThemeConfig extends () => infer T
-    ? T extends {navbar: {items: infer I}}
-      ? I
-      : never
-    : never;
-}) {
+function NavbarItems({items}: {items: NavbarItemConfig[]}) {
   return (
     <>
       {items.map((item, i) => (
@@ -43,9 +35,10 @@ function NavbarItems({
               `A theme navbar item failed to render.
 Please double-check the following navbar item (themeConfig.navbar.items) of your Docusaurus config:
 ${JSON.stringify(item, null, 2)}`,
-              {cause: error},
+              {cause: error}
             )
-          }>
+          }
+        >
           <NavbarItem {...item} />
         </ErrorCauseBoundary>
       ))}
@@ -56,7 +49,7 @@ ${JSON.stringify(item, null, 2)}`,
 function NavbarContentLayout({
   left,
   center,
-  right,
+  right
 }: {
   left: React.ReactNode;
   center: React.ReactNode;
@@ -68,16 +61,18 @@ function NavbarContentLayout({
         className={clsx(
           ThemeClassNames.layout.navbar.containerLeft,
           'navbar__items',
-          styles.navbarLeft,
-        )}>
+          styles.navbarLeft
+        )}
+      >
         {left}
       </div>
       <div className={clsx('navbar__items', styles.navbarCenter)}>{center}</div>
       <div
         className={clsx(
           ThemeClassNames.layout.navbar.containerRight,
-          'navbar__items navbar__items--right',
-        )}>
+          'navbar__items navbar__items--right'
+        )}
+      >
         {right}
       </div>
     </div>
@@ -99,7 +94,9 @@ export default function NavbarContent() {
           <NavbarItems items={leftItems} />
         </>
       }
-      center={<div id={NAVBAR_BREADCRUMB_SLOT_ID} className={styles.breadcrumbSlot} />}
+      center={
+        <div id={NAVBAR_BREADCRUMB_SLOT_ID} className={styles.breadcrumbSlot} />
+      }
       right={
         <>
           <NavbarItems items={rightItems} />

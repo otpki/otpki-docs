@@ -15,7 +15,7 @@ export default function DocScreenshot({
   crop = 18,
   maxWidth = '50rem',
   bleed = true,
-  radius = '1rem',
+  radius = '1rem'
 }: DocScreenshotProps): React.JSX.Element {
   const cropSize = typeof crop === 'number' ? `${crop}px` : crop;
   const imageMargin = bleed ? `-${cropSize}` : '0';
@@ -30,8 +30,9 @@ export default function DocScreenshot({
         maxWidth,
         overflow: 'hidden',
         marginLeft: 'auto',
-        marginRight: 'auto',
-      }}>
+        marginRight: 'auto'
+      }}
+    >
       <img
         alt={alt}
         src={src}
@@ -40,7 +41,7 @@ export default function DocScreenshot({
           height: 'auto',
           margin: imageMargin,
           maxWidth: 'none',
-          width: imageWidth,
+          width: imageWidth
         }}
       />
     </div>

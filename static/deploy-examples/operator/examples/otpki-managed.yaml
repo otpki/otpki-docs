@@ -1,0 +1,37 @@
+apiVersion: platform.otpki.com/v1alpha1
+kind: OmniTrustPKI
+metadata:
+  name: pki
+spec:
+  image:
+    repository: hub.omnitrustregistry.com/otpki-private/otpki
+    tag: v2.1.3
+  hostname: pki.localhost
+  existingSecret: otpki-app
+  data:
+    postgres:
+      storage: 2Gi
+      pooler: {}
+    migrations: {}
+    keycloak:
+      databaseSecret: keycloak-database
+      bootstrapAdminSecret: keycloak-admin
+      realm:
+        clientSecret:
+          name: otpki-app
+          key: oidc-client-secret
+        adminUsername: admin@otpki.local
+        adminPassword:
+          name: keycloak-admin
+          key: password
+  edge:
+    mode: Gateway
+    className: traefik
+    gatewayPort: 8443
+    publicHTTPSPort: 29443
+    tlsSecret: pki-tls
+    issuerRef:
+      kind: Issuer
+      name: local-selfsigned
+  # observability:
+  #   otlpEndpoint: otpki-otlp.telemetry.svc.cluster.local:4317

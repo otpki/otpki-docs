@@ -1,0 +1,15 @@
+# Apply after keycloak-values.yaml. The OTPKI Ingress requests the shared certificate.
+keycloakx:
+  httpRoute:
+    enabled: false
+  ingress:
+    enabled: true
+    ingressClassName: traefik
+    rules:
+      - host: pki.example.com
+        paths:
+          - path: /kc
+            pathType: Prefix
+    tls:
+      - hosts: [pki.example.com]
+        secretName: pki-example-com-tls

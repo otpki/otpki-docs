@@ -1,0 +1,21 @@
+# Apply after otpki-values.yaml.
+httpRoute:
+  enabled: false
+
+service:
+  annotations:
+    traefik.ingress.kubernetes.io/service.serversscheme: h2c
+
+ingress:
+  enabled: true
+  className: traefik
+  annotations:
+    cert-manager.io/cluster-issuer: example-issuer
+  hosts:
+    - host: pki.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - hosts: [pki.example.com]
+      secretName: pki-example-com-tls

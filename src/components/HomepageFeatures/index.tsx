@@ -1,7 +1,8 @@
-import type {ReactNode} from 'react';
-import clsx from 'clsx';
 import Link from '@docusaurus/Link';
 import Heading from '@theme/Heading';
+import clsx from 'clsx';
+import type {ReactNode} from 'react';
+
 import styles from './styles.module.css';
 
 type FeatureItem = {
@@ -18,21 +19,21 @@ const FeatureList: FeatureItem[] = [
     linkLabel: 'Go to Introduction',
     description: (
       <>
-        Start with a high-level look at OTPKI, what it can do, and how the
-        major parts of the platform work together.
+        Start with a high-level look at OTPKI, what it can do, and how the major
+        parts of the platform work together.
       </>
-    ),
+    )
   },
   {
-    title: 'Set Up Your First Environment',
-    href: '/docs/getting-started',
-    linkLabel: 'Open Getting Started',
+    title: 'Deploy',
+    href: '/docs/deploy',
+    linkLabel: 'Open Deploy',
     description: (
       <>
-        Follow the getting started path for deployment basics, initial setup,
-        and a first certificate authority or issuance workflow in OTPKI.
+        Run OTPKI locally with Docker Compose or deploy it to Kubernetes with
+        Helm or the OTPKI Operator.
       </>
-    ),
+    )
   },
   {
     title: 'Operations',
@@ -43,7 +44,7 @@ const FeatureList: FeatureItem[] = [
         Learn how to use OTPKI day to day, including routine administration,
         certificate workflows, and common operational tasks.
       </>
-    ),
+    )
   },
   {
     title: 'Integration',
@@ -51,9 +52,10 @@ const FeatureList: FeatureItem[] = [
     linkLabel: 'Open Integration',
     description: (
       <>
-        Learn how OTPKI connects with external systems, automation, and API-driven workflows.
+        Learn how OTPKI connects with external systems, automation, and
+        API-driven workflows.
       </>
-    ),
+    )
   },
   {
     title: 'Guides',
@@ -61,9 +63,10 @@ const FeatureList: FeatureItem[] = [
     linkLabel: 'Open Guides',
     description: (
       <>
-        Follow step-by-step helper content for common OTPKI scenarios and repeatable setup patterns.
+        Follow step-by-step helper content for common OTPKI scenarios and
+        repeatable setup patterns.
       </>
-    ),
+    )
   },
   {
     title: 'Troubleshooting',
@@ -71,9 +74,10 @@ const FeatureList: FeatureItem[] = [
     linkLabel: 'Open Troubleshooting',
     description: (
       <>
-        Find starting points for diagnosing deployment issues, workflow failures, and operational problems.
+        Find starting points for diagnosing deployment issues, workflow
+        failures, and operational problems.
       </>
-    ),
+    )
   },
   {
     title: 'References',
@@ -83,8 +87,8 @@ const FeatureList: FeatureItem[] = [
       <>
         Browse technical reference material, including OTPKI API documentation.
       </>
-    ),
-  },
+    )
+  }
 ];
 
 function Feature({title, href, linkLabel, description}: FeatureItem) {

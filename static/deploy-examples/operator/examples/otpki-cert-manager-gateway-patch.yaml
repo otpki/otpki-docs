@@ -1,0 +1,9 @@
+spec:
+  edge:
+    mode: Gateway
+    className: traefik
+    gatewayPort: 8443
+    tlsSecret: pki-example-com-tls
+    issuerRef:
+      kind: ClusterIssuer
+      name: example-issuer

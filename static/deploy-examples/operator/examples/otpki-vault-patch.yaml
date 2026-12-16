@@ -1,0 +1,25 @@
+spec:
+  existingSecret: null
+  data: null
+  envFile: /vault/secrets/otpki.env
+  config:
+    auth:
+      default_provider:
+        issuer_url: https://id.example.com/realms/otpki
+        client_id: otpki-service
+  serviceAccount:
+    name: otpki-vault
+    automount: true
+  podAnnotations:
+    vault.hashicorp.com/agent-inject: "true"
+    vault.hashicorp.com/agent-inject-containers: otpki
+    vault.hashicorp.com/agent-pre-populate-only: "true"
+    vault.hashicorp.com/agent-run-as-user: "65532"
+    vault.hashicorp.com/role: otpki
+    vault.hashicorp.com/agent-inject-secret-otpki.env: secret/data/otpki/runtime
+    vault.hashicorp.com/agent-inject-perms-otpki.env: "0400"
+    vault.hashicorp.com/error-on-missing-key-otpki.env: "true"
+    vault.hashicorp.com/agent-inject-template-otpki.env: |
+      {{- with secret "secret/data/otpki/runtime" -}}
+      {{ .Data.data.dotenv }}
+      {{- end -}}

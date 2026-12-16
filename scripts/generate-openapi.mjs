@@ -1,103 +1,72 @@
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { spawnSync } from 'node:child_process';
+import {spawnSync} from 'node:child_process';
+import {existsSync, mkdtempSync, renameSync, rmSync} from 'node:fs';
+import {delimiter, resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
 
-const scriptDir = dirname(fileURLToPath(import.meta.url));
-const repoRoot = resolve(scriptDir, '..');
+const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 const protobufRoot = resolve(repoRoot, 'external/otpki-protobuf');
 const outputDir = resolve(repoRoot, 'static/openapi');
-const versionedOpenApiRoot = resolve(repoRoot, 'versioned_openapi');
-const currentOutputDir = resolve(outputDir, 'current');
-const generatedCurrentRoot = resolve(currentOutputDir, 'otpki/public');
-const protobufProtoRoot = resolve(protobufRoot, 'proto');
+const specPath = resolve(outputDir, 'otpki.openapi.yaml');
 
-const run = (command, args, options = {}) => {
-  const newEnv = { 
-    ...process.env, 
-    PATH: `.tool:bin:${process.env.PATH}` 
-  };
+if (!existsSync(resolve(protobufRoot, 'proto/otpki/public'))) {
+  console.error(
+    'Initialize the protobuf submodule with `git submodule update --init --recursive`.'
+  );
+  process.exit(1);
+}
+
+function run(command, args, env = {}) {
   const result = spawnSync(command, args, {
     cwd: repoRoot,
     stdio: 'inherit',
-    env: newEnv,
-    ...options,
+    env: {
+      ...process.env,
+      ...env,
+      AQUA_ROOT_DIR: resolve(repoRoot, '.tool'),
+      PATH: [
+        resolve(repoRoot, '.tool/bin'),
+        resolve(repoRoot, 'bin'),
+        process.env.PATH
+      ].join(delimiter)
+    }
   });
 
   if (result.error) {
-    if (result.error.code === 'ENOENT') {
-      console.error(`Required command not found: ${command}`);
-    } else {
-      console.error(result.error);
-    }
-    process.exit(1);
+    throw result.error;
   }
-
   if (result.status !== 0) {
-    process.exit(result.status ?? 1);
-  }
-};
-
-const hasProtoFiles = (directory) => {
-  for (const entry of readdirSync(directory, {withFileTypes: true})) {
-    const entryPath = resolve(directory, entry.name);
-
-    if (entry.isDirectory()) {
-      if (hasProtoFiles(entryPath)) {
-        return true;
-      }
-      continue;
-    }
-
-    if (entry.isFile() && entry.name.endsWith('.proto')) {
-      return true;
-    }
-  }
-
-  return false;
-};
-
-if (!existsSync(protobufRoot)) {
-  console.error('Missing external/otpki-protobuf submodule. Run `git submodule update --init --recursive` first.');
-  process.exit(1);
-}
-
-if (!existsSync(protobufProtoRoot) || !hasProtoFiles(protobufProtoRoot)) {
-  console.error(
-    'The external/otpki-protobuf submodule is present but does not contain any .proto files. ' +
-      'Run `git submodule update --init --recursive` to populate it before generating OpenAPI.',
-  );
-  process.exit(1);
-}
-
-rmSync(outputDir, { force: true, recursive: true });
-mkdirSync(outputDir, { recursive: true });
-run('buf', ['generate', '--template', 'buf.gen.openapi.yaml']);
-
-if (!existsSync(generatedCurrentRoot)) {
-  console.error(`Expected generated OpenAPI specs at ${generatedCurrentRoot}, but they were not found.`);
-  process.exit(1);
-}
-
-for (const entry of readdirSync(generatedCurrentRoot, {withFileTypes: true})) {
-  cpSync(
-    resolve(generatedCurrentRoot, entry.name),
-    resolve(currentOutputDir, entry.name),
-    {recursive: true},
-  );
-}
-
-rmSync(resolve(currentOutputDir, 'otpki'), {force: true, recursive: true});
-
-if (existsSync(versionedOpenApiRoot)) {
-  for (const entry of readdirSync(versionedOpenApiRoot, {withFileTypes: true})) {
-    if (!entry.isDirectory()) {
-      continue;
-    }
-    cpSync(
-      resolve(versionedOpenApiRoot, entry.name),
-      resolve(outputDir, entry.name),
-      {recursive: true},
+    throw new Error(
+      `${command} failed with ${result.signal ?? `exit code ${result.status}`}.`
     );
   }
+}
+
+run('buf', ['generate', '--template', 'buf.gen.openapi.yaml']);
+if (!existsSync(specPath)) {
+  console.error(`Expected the generated OpenAPI spec at ${specPath}.`);
+  process.exit(1);
+}
+
+const workDir = mkdtempSync(resolve(outputDir, '.protos-'));
+try {
+  const sourcesDir = resolve(workDir, 'sources');
+  const archivePath = resolve(workDir, 'otpki-protos.tar.gz');
+  run('buf', [
+    'export',
+    protobufRoot,
+    '--all',
+    '--path',
+    resolve(protobufRoot, 'proto/otpki/public'),
+    '--path',
+    resolve(protobufRoot, 'proto/otpki/common'),
+    '--output',
+    sourcesDir
+  ]);
+  run('buf', ['build', sourcesDir]);
+  run('tar', ['-czf', archivePath, '-C', sourcesDir, '.'], {
+    COPYFILE_DISABLE: '1'
+  });
+  renameSync(archivePath, resolve(outputDir, 'otpki-protos.tar.gz'));
+} finally {
+  rmSync(workDir, {recursive: true, force: true});
 }
