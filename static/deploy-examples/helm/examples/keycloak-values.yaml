@@ -1,0 +1,35 @@
+keycloakx:
+  # Create this image pull Secret in the release namespace if the registry requires it.
+  # imagePullSecrets:
+  #   - name: omnitrust-registry
+
+  database:
+    hostname: postgres.example.com
+    database: keycloak
+    username: keycloak
+    existingSecret: keycloak-env
+    existingSecretKey: db-password
+
+  extraEnv: |
+    - name: KC_HOSTNAME
+      value: https://pki.example.com/kc
+    - name: KC_BOOTSTRAP_ADMIN_USERNAME
+      value: keycloak-admin
+    - name: KEYCLOAK_SEED_ADMIN_USERNAME
+      value: admin@example.com
+    - name: KEYCLOAK_SEED_ADMIN_EMAIL
+      value: admin@example.com
+    - name: KEYCLOAK_SEED_ADMIN_FIRST_NAME
+      value: PKI
+    - name: KEYCLOAK_SEED_ADMIN_LAST_NAME
+      value: Admin
+  extraEnvFrom: |
+    - secretRef:
+        name: keycloak-env
+
+  httpRoute:
+    enabled: true
+    hostnames: [pki.example.com]
+    parentRefs:
+      - name: gateway
+        sectionName: https

@@ -1,0 +1,38 @@
+# Apply after keycloak-values.yaml.
+keycloakx:
+  database:
+    existingSecret: ""
+    existingSecretKey: ""
+  extraEnvFrom: ""
+
+  serviceAccount:
+    name: keycloak-vault
+    automountServiceAccountToken: true
+
+  podAnnotations:
+    vault.hashicorp.com/agent-inject: "true"
+    vault.hashicorp.com/agent-pre-populate-only: "true"
+    vault.hashicorp.com/role: keycloak
+    # KeycloakX evaluates annotations with Helm tpl before Vault gets them.
+    vault.hashicorp.com/agent-inject-secret-db-password: secret/data/keycloak
+    vault.hashicorp.com/agent-inject-template-db-password: |
+      {{ `{{- with secret "secret/data/keycloak" -}}{{ .Data.data.db_password }}{{- end -}}` }}
+    vault.hashicorp.com/agent-inject-secret-bootstrap-password: secret/data/keycloak
+    vault.hashicorp.com/agent-inject-template-bootstrap-password: |
+      {{ `{{- with secret "secret/data/keycloak" -}}{{ .Data.data.bootstrap_password }}{{- end -}}` }}
+    vault.hashicorp.com/agent-inject-secret-seed-password: secret/data/keycloak
+    vault.hashicorp.com/agent-inject-template-seed-password: |
+      {{ `{{- with secret "secret/data/keycloak" -}}{{ .Data.data.seed_password }}{{- end -}}` }}
+    vault.hashicorp.com/agent-inject-secret-client-secret: secret/data/keycloak
+    vault.hashicorp.com/agent-inject-template-client-secret: |
+      {{ `{{- with secret "secret/data/keycloak" -}}{{ .Data.data.client_secret }}{{- end -}}` }}
+
+  command: ["/bin/bash", "-ec"]
+  args:
+    - |
+      KC_DB_PASSWORD="$(cat /vault/secrets/db-password)"
+      KC_BOOTSTRAP_ADMIN_PASSWORD="$(cat /vault/secrets/bootstrap-password)"
+      KEYCLOAK_SEED_ADMIN_PASSWORD="$(cat /vault/secrets/seed-password)"
+      KEYCLOAK_OTPKI_SERVICE_CLIENT_SECRET="$(cat /vault/secrets/client-secret)"
+      export KC_DB_PASSWORD KC_BOOTSTRAP_ADMIN_PASSWORD KEYCLOAK_SEED_ADMIN_PASSWORD KEYCLOAK_OTPKI_SERVICE_CLIENT_SECRET
+      exec /opt/keycloak/bin/kc.sh start --optimized --import-realm

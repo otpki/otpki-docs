@@ -1,0 +1,21 @@
+# Apply in the same namespace as both Helm releases.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: gateway
+  annotations:
+    cert-manager.io/cluster-issuer: example-issuer
+spec:
+  gatewayClassName: traefik
+  listeners:
+    - name: https
+      hostname: pki.example.com
+      port: 8443 # Match Traefik's websecure entryPoint.
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: pki-example-com-tls
+      allowedRoutes:
+        namespaces:
+          from: Same

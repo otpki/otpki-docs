@@ -1,25 +1,30 @@
-import React from 'react';
 import useBaseUrl from '@docusaurus/useBaseUrl';
-import {useDocsVersion} from '@docusaurus/plugin-content-docs/client';
+import React from 'react';
 
 import styles from './styles.module.css';
 
 export default function ApiReferenceEmbed(): React.JSX.Element {
-  const docsVersion = useDocsVersion();
-  const specRoot = useBaseUrl(`/openapi/${docsVersion.version}`);
-  const src = useBaseUrl(
-    `/api-reference/?specRoot=${encodeURIComponent(specRoot.replace(/\/$/, ''))}`,
-  );
+  const src = useBaseUrl('/api-reference/');
+  const specUrl = useBaseUrl('/openapi/otpki.openapi.yaml');
 
   return (
-    <div className={styles.frameShell}>
-      <iframe
-        className={styles.frame}
-        src={src}
-        title="OTPKI API Reference"
-        loading="lazy"
-        referrerPolicy="same-origin"
-      />
-    </div>
+    <>
+      <p className={styles.links}>
+        <a href={src}>Open full API reference</a>
+        <a href={specUrl} download>
+          Download OpenAPI YAML
+        </a>
+      </p>
+      <div className={styles.frameShell}>
+        <iframe
+          className={styles.frame}
+          src={src}
+          title="OTPKI API Reference"
+          loading="lazy"
+          referrerPolicy="same-origin"
+          sandbox="allow-scripts allow-same-origin allow-downloads"
+        />
+      </div>
+    </>
   );
 }

@@ -33,7 +33,7 @@ OTPKI is designed for enterprise teams that need a scalable, secure, easy-to-use
 - **DevOps and Platform Engineers**: Automate TLS certificate issuance using ACME or the REST API.
 - **Security Engineers**: Manage CA hierarchies, define issuance policies, and maintain audit logs.
 - **Compliance Teams**: Meet regulatory requirements with HSM-backed key storage and comprehensive audit logging.
-- **Infrastructure Teams**: Deploy using Docker Compose or on Kubernetes with customizable Helm Charts.
+- **Infrastructure Teams**: Deploy with Docker Compose, Helm, or the Kubernetes Operator.
 
 ## Cloud-Native Architecture
 
@@ -56,6 +56,7 @@ configure, operate, or integrate with OTPKI.
 
 ## Start Here
 
+- Go to [Deploy](./deploy/index.md) for Docker Compose, Helm, and Kubernetes Operator instructions
 - Go to [Getting Started](./getting-started.md) for initial setup and onboarding content
 - Go to [Reference](./reference/index.md) for technical details and deeper documentation
 - Use the References link in the navigation to open technical reference material, including the API documentation

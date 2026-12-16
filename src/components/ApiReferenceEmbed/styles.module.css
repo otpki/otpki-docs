@@ -1,3 +1,9 @@
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
 .frameShell {
   background: var(--ifm-background-surface-color);
   border: 1px solid var(--ifm-toc-border-color);

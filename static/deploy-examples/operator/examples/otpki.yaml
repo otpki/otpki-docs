@@ -1,0 +1,34 @@
+apiVersion: platform.otpki.com/v1alpha1
+kind: OmniTrustPKI
+metadata:
+  name: pki
+  namespace: otpki
+spec:
+  hostname: pki.example.com
+  image:
+    repository: hub.omnitrustregistry.com/otpki-private/otpki
+    tag: v2.1.3
+  imagePullSecrets:
+    - name: otpki-registry
+  existingSecret: otpki-app
+  config:
+    auth:
+      default_provider:
+        x509_direct_grant_enabled: false
+  data:
+    migrations:
+      urlSecret:
+        name: otpki-migrations
+        key: database-url
+    keycloak:
+      databaseURL: jdbc:postgresql://postgres.example.com:5432/keycloak?sslmode=verify-full
+      databaseSecret: keycloak-database
+      bootstrapAdminSecret: keycloak-admin
+      realm:
+        clientSecret:
+          name: otpki-app
+          key: oidc-client-secret
+        adminUsername: admin@pki.example.com
+        adminPassword:
+          name: keycloak-admin
+          key: password

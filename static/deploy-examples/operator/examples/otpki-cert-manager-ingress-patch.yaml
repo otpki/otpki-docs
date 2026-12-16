@@ -1,0 +1,11 @@
+spec:
+  service:
+    annotations:
+      traefik.ingress.kubernetes.io/service.serversscheme: h2c
+  edge:
+    mode: Ingress
+    className: traefik
+    tlsSecret: pki-example-com-tls
+    issuerRef:
+      kind: ClusterIssuer
+      name: example-issuer

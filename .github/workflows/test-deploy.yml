@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - main
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -17,34 +18,29 @@ jobs:
     name: Test deployment
     runs-on: ubuntu-latest
     steps:
-    - name: Checkout code
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        submodules: recursive
-        persist-credentials: false
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
-    - name: Setup Node.js
-      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-      with:
-        node-version: ${{ vars.NODE_VERSION || '25' }}
-        cache: 'npm'
-        cache-dependency-path: package-lock.json
+      - name: Setup CI
+        uses: otpki/.github/.github/actions/setup-ci@v1
+        with:
+          setup-go: 'false'
+          cache-npm: 'true'
+          init-submodules: 'true'
 
-    - name: Setup Just
-      uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
-      with:
-        just-version: "1.59.0"
+      - name: Install npm dependencies
+        run: just npm-install
 
-    - name: Run just check
-      run: just check
+      - name: Run linters
+        run: just lint
 
-    - name: Install dependencies
-      run: npm ci
+      - name: Build website
+        run: just build
 
-    - name: Build website
-      run: npm run build
-
-    - name: Upload Build Artifact
-      uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
-      with:
-        path: build
+      - name: Upload build artifact
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: build

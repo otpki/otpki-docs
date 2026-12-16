@@ -1,0 +1,195 @@
+---
+title: Kubernetes Operator
+sidebar_position: 3
+---
+
+The OTPKI Operator manages each installation as an `OmniTrustPKI` custom resource. Use a separate resource for each independently deployed issuance, enrollment, or validation service. For Enterprise SaaS, use one resource and one Kubernetes cluster per region.
+
+## Prerequisites
+
+- A Kubernetes cluster and `kubectl` with permission to install the operator and its CRD.
+- Helm with OCI support for chart installation, or ORAS for manifest installation.
+- OmniTrust registry credentials for the operator artifacts and workload images.
+- The shared controllers and services required by the features you enable.
+
+## Install the operator
+
+Create the operator namespace and registry Secret. Set `OPERATOR_NAMESPACE` and `OPERATOR_CHART_VERSION` for your installation. Set `REGISTRY_USER` and `REGISTRY_PASSWORD` to the credentials supplied by OmniTrust.
+
+```sh
+kubectl create namespace "$OPERATOR_NAMESPACE"
+kubectl --namespace "$OPERATOR_NAMESPACE" create secret docker-registry otpki-registry \
+  --docker-server=hub.omnitrustregistry.com \
+  --docker-username="$REGISTRY_USER" --docker-password="$REGISTRY_PASSWORD"
+```
+
+### Install with Helm
+
+```sh
+helm registry login hub.omnitrustregistry.com
+helm upgrade --install otpki-operator oci://hub.omnitrustregistry.com/otpki-helm/otpki-operator \
+  --version "$OPERATOR_CHART_VERSION" --namespace "$OPERATOR_NAMESPACE" \
+  --set 'manager.imagePullSecrets[0].name=otpki-registry' --wait
+```
+
+### Install from a manifest
+
+The manifest installs the operator in `operator-system`. Use that namespace for the operator image pull Secret. Set `OPERATOR_MANIFEST_TAG` to the installer tag supplied by OmniTrust.
+
+```sh
+oras login hub.omnitrustregistry.com
+oras pull "hub.omnitrustregistry.com/otpki-helm/otpki-operator-install:$OPERATOR_MANIFEST_TAG"
+```
+
+In the `operator-controller-manager` Deployment in `install.yaml`, set `spec.template.spec.imagePullSecrets` to include the Secret named `otpki-registry`. Then apply the manifest.
+
+```sh
+kubectl apply --server-side -f install.yaml
+```
+
+## Prepare the installation
+
+Create the application namespace and an image pull Secret there. If the operator already uses the `otpki` namespace and the same registry credentials, reuse its namespace and Secret.
+
+```sh
+kubectl create namespace otpki
+kubectl --namespace otpki create secret docker-registry otpki-registry \
+  --docker-server=hub.omnitrustregistry.com \
+  --docker-username="$REGISTRY_USER" --docker-password="$REGISTRY_PASSWORD"
+```
+
+### Install shared controllers
+
+Install the controllers for the features you configure in the `OmniTrustPKI` resource. Reuse any compatible controllers already installed in the cluster.
+
+| Feature | Prerequisite |
+| --- | --- |
+| Managed PostgreSQL via `data.postgres` | CloudNativePG |
+| Managed migrations via `data.migrations` | Atlas Operator |
+| Managed identity via `data.keycloak` | Keycloak Operator |
+| Certificate issuance via `edge.issuerRef` | cert-manager and a ready Issuer or ClusterIssuer |
+| Gateway API or Ingress via `edge` | A compatible controller. Install the Gateway API CRDs if you use Gateway API. |
+| Secret synchronization via `externalSecrets` | External Secrets Operator and a configured SecretStore or ClusterSecretStore |
+
+For example, these commands install the controllers for a managed PostgreSQL and Keycloak setup with Atlas migrations and cert-manager.
+
+```sh
+helm upgrade --install cnpg cloudnative-pg --repo https://cloudnative-pg.github.io/charts \
+  --namespace cnpg-system --create-namespace --wait
+helm upgrade --install atlas-operator oci://ghcr.io/ariga/charts/atlas-operator \
+  --namespace atlas-operator --create-namespace --set prewarmDevDB=false --wait
+helm upgrade --install keycloak-operator oci://quay.io/keycloak/keycloak-operator-helm \
+  --namespace keycloak-operator --create-namespace --wait
+helm upgrade --install cert-manager oci://quay.io/jetstack/charts/cert-manager \
+  --namespace cert-manager --create-namespace --set crds.enabled=true --wait
+```
+
+A single-replica installation using the default backends can skip NATS. Split workloads, scaling, and Enterprise SaaS need shared pub/sub and state backends. If you select `nats_jetstream` for either backend, provision a reachable NATS broker with JetStream and configure `spec.config.backends.nats`.
+
+### Choose a manifest
+
+- <a href="/deploy-examples/operator/examples/otpki.yaml" download="otpki.yaml">External PostgreSQL example</a>. Uses external databases for OTPKI and Keycloak, Atlas migrations, and a managed Keycloak instance.
+- <a href="/deploy-examples/operator/examples/otpki-managed.yaml" download="otpki-managed.yaml">Managed PostgreSQL example</a>. Uses CloudNativePG, Atlas migrations, managed Keycloak, and a Gateway. Set the namespace, hostname, storage, image pull Secret, Gateway class, public HTTPS port, and TLS issuer for your cluster.
+
+### Configure images
+
+Set the OTPKI release image using `spec.image.tag` or `spec.image.digest`. If you omit `spec.image.repository`, the operator uses the OTPKI release repository. Managed Keycloak uses its bundled release image if you omit its image block, and CloudNativePG selects the PostgreSQL image if you omit `data.postgres.image`.
+
+Set `spec.imagePullSecrets` to reference `otpki-registry`. Use the same `name` entries for the PostgreSQL, Keycloak, SaaS bootstrap, and SaaS control-plane image pull Secrets. A component's nonempty list replaces the top-level list for that component. Keep those Secrets in the OTPKI namespace. An image's `pullPolicy` overrides `spec.imagePullPolicy`, which defaults to `IfNotPresent`.
+
+### Create credentials
+
+Create the Secrets referenced by your chosen manifest in the application namespace.
+
+| Secret | Keys |
+| --- | --- |
+| `otpki-app` | `encryption-password` and, for the sample realm, `oidc-client-secret`. With external PostgreSQL, also set `database-url` unless you use `spec.databaseURLRef`. |
+| `otpki-migrations` | For the external PostgreSQL example, `database-url` is the migration owner's direct PostgreSQL URL with `search_path=otpki`. |
+| `keycloak-database` | `username` and `password`. For managed PostgreSQL, use username `keycloak` and type `kubernetes.io/basic-auth`. |
+| `keycloak-admin` | `username` and `password` for Keycloak bootstrap. The samples also reference the password for the imported realm administrator. |
+
+Every installation requires an encryption password, including enrollment-only and validation-only deployments. Keep it stable across upgrades. For OIDC credentials, `spec.oidcClientSecretRef` takes precedence over `spec.data.keycloak.realm.clientSecret`, followed by the default `oidc-client-secret` key in the application Secret.
+
+For managed PostgreSQL, you can supply `data.postgres.bootstrapSecret` with `username: otpki` and `password`. To enable superuser password access, set `data.postgres.superuserSecret` with `username: postgres` and `password`. Use type `kubernetes.io/basic-auth` for both Secrets. For Enterprise SaaS, supply the regional runtime and provisioner URLs through `spec.databaseURLRef` and `spec.saas.provisionerDatabaseURLRef`. If you configure `spec.saas.bootstrap.existingSecret`, provide `admin-database-url`, `runtime-password`, and `provisioner-password`. If you configure `spec.saas.controlPlane.configSecret`, provide `control-plane.json`.
+
+### Set database roles and migration connections
+
+With `spec.data.postgres`, CloudNativePG creates the `otpki` database, login, and schema. It generates the owner credentials in `<otpki-name>-db-app` unless you supply `data.postgres.bootstrapSecret`.
+
+| Connection | Role and endpoint |
+| --- | --- |
+| Standalone OTPKI | The managed `otpki` login connects through `<otpki-name>-db-rw` or the optional session-mode `<otpki-name>-pooler`. Use `spec.databaseURLRef` for a separate runtime role or endpoint. |
+| Atlas migrations | Use the migration owner and a direct primary URL. With managed PostgreSQL, Atlas uses the `otpki` owner at `<otpki-name>-db-rw.<namespace>:5432`. For an external or custom connection, set `data.migrations.urlSecret`. The owner needs permission to create and alter objects in the schema and write the Atlas revision table. |
+| Managed Keycloak | Use a separate Keycloak database and login. If Keycloak uses the managed PostgreSQL cluster, CloudNativePG creates both. Supply the role password in `data.keycloak.databaseSecret`. |
+| Enterprise SaaS | Use separate migration-owner, runtime, and provisioner roles. The optional regional bootstrap Job can create the restricted runtime and provisioner roles after migrations. |
+
+Use a direct PostgreSQL connection for Atlas and the regional bootstrap Job. Atlas's session-level advisory locks require a persistent database session.
+
+### Configure migrations
+
+With `data.migrations: {}`, the operator exports the bundled migrations from the selected OTPKI release image and waits for Atlas before starting the workload. Use an immutable release tag or digest. To run migrations through your own deployment pipeline, omit `data.migrations` and apply the release migrations before updating OTPKI.
+
+The export Job copies SQL and `atlas.sum` to an immutable ConfigMap. The operator creates the AtlasMigration once the ConfigMap is populated. For external PostgreSQL, use a direct migration-owner URL with `search_path=otpki`. OTPKI uses its own runtime credentials.
+
+```yaml
+spec:
+  data:
+    migrations:
+      urlSecret:
+        name: otpki-migrations
+        key: database-url
+```
+
+Use `devURLSecret` for a disposable Atlas development database and `baseline`, `execOrder`, or `backoffLimit` to change migration defaults. When you declare `migrations.schemas` explicitly, set the URL references and migration settings on each entry. Keep each entry's `name` stable and set its `schema` to a directory exported by the release image. Set `migrations.export` to override scheduling or runtime settings for the export Job.
+
+### Configure routing and optional integrations
+
+- **Gateway API**. Use `edge.mode: Gateway` and either configure `edge.className` for an operator-managed Gateway or set `edge.gatewayName` to attach to an existing Gateway. Use `edge.gatewayNamespace` and `edge.sectionName` to select its namespace and listener as needed. Adapt the <a href="/deploy-examples/operator/examples/otpki-cert-manager-gateway-patch.yaml" download="otpki-cert-manager-gateway-patch.yaml">Gateway and cert-manager patch</a> for an operator-managed Gateway.
+- **Ingress**. Use `edge.mode: Ingress` and specify the controller class. Adapt the <a href="/deploy-examples/operator/examples/otpki-cert-manager-ingress-patch.yaml" download="otpki-cert-manager-ingress-patch.yaml">Ingress and cert-manager patch</a> for Traefik.
+- **TLS**. Use an existing TLS Secret with `tls.crt` and `tls.key` at `edge.tlsSecret` or set `edge.issuerRef` so the operator can create a cert-manager Certificate. For an existing Gateway, configure certificates on its listeners.
+- **Telemetry**. Set `spec.observability.otlpEndpoint` to the private OTLP/gRPC collector address, such as `otpki-otlp.telemetry.svc.cluster.local:4317`, for OTPKI and any managed Keycloak instance. You can supply native OTPKI telemetry settings under `spec.config.otel`.
+
+Omit `edge` to expose OTPKI through a ClusterIP Service. If you use an external OIDC provider, omit `data.keycloak` and configure the provider under `spec.config.auth.default_provider`.
+
+### Sync credentials from an external provider
+
+Set `spec.externalSecrets` after configuring a `SecretStore` or `ClusterSecretStore` with access to your provider. The operator uses each entry's `name` for both the ExternalSecret and the resulting Kubernetes Secret, then waits for the ExternalSecret to report `Ready=True`. Use the resulting Secret name in `spec.existingSecret`, `spec.databaseURLRef`, or your other Secret selectors.
+
+```yaml
+spec:
+  existingSecret: otpki-app
+  externalSecrets:
+    - name: otpki-app
+      storeName: regional-secrets
+      storeKind: SecretStore
+      refreshInterval: 1h
+      keys:
+        encryption-password:
+          key: otpki/regional
+          property: encryption_password
+        database-url:
+          key: otpki/regional
+          property: database_url
+```
+
+Create credentials that require a specific Secret type up front, or use a separately managed ExternalSecret with `spec.target.template.type`. Migration and Keycloak realm Secret selectors require both a name and key. Fields such as `data.keycloak.databaseSecret` take a Secret name and read fixed keys.
+
+To use a Vault Agent dotenv file, set `spec.envFile`, a service account, and injector annotations. The operator passes the mounted path as `OTPKI_ENV_FILE`. Explicit references such as `databaseURLRef` still supply their configured values. Use one source for each credential. Adapt the <a href="/deploy-examples/operator/examples/otpki-vault-patch.yaml" download="otpki-vault-patch.yaml">Vault Agent patch</a> for an external database and OIDC provider.
+
+## Deploy and verify
+
+Use the edited manifest for your installation. If you chose the managed PostgreSQL example, use `otpki-managed.yaml` in the apply command.
+
+```sh
+kubectl --namespace otpki apply -f otpki.yaml
+kubectl --namespace otpki wait --for=condition=Ready omnitrustpki/pki --timeout=15m
+kubectl --namespace otpki get omnitrustpki,pods
+```
+
+Sign in at your configured hostname after the installation is ready. To upgrade, update the image tag or digest and apply the manifest again. Back up PostgreSQL and retain the application encryption password before upgrading. If the operator manages migrations, it waits for them before updating the workload.
+
+## Update a running installation
+
+Set `spec.config` to update the generated `<name>-config` ConfigMap and roll out the workload. The operator reconciles changes to the ConfigMaps, Services, ServiceAccounts, Ingresses, and workloads it owns. Use Keycloak administration to update an existing realm after the initial import.
+
+Removing a dependency block stops reconciliation of that component. Its existing resources remain until an administrator moves or removes them. Deleting the `OmniTrustPKI` resource retains stateful resources such as CloudNativePG clusters. The operator uses the installation UID to prevent a replacement resource with the same name from adopting that retained state automatically.

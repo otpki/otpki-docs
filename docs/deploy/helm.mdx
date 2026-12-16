@@ -1,0 +1,85 @@
+---
+title: Helm
+sidebar_position: 2
+---
+
+The OTPKI Helm chart deploys the issuance, enrollment, and validation services and runs database migrations. Use an existing OpenID Connect (OIDC) provider or deploy the optional Keycloak chart, which imports the OTPKI realm.
+
+## Prerequisites
+
+- A Kubernetes cluster, `kubectl`, and Helm with OCI support.
+- An external PostgreSQL database and login for OTPKI. Keycloak needs a separate database and login.
+- OmniTrust registry access for the charts and workload images.
+- For external access, an Ingress controller or a Gateway API controller and Gateway, DNS for the OTPKI hostname, and a TLS Secret. Native gRPC requires HTTP/2 cleartext (h2c) upstream support.
+
+For a local Kubernetes evaluation, ask OmniTrust for the Helm k3d bundle. It includes the local platform chart and values for PostgreSQL, Traefik, TLS, and Keycloak.
+
+## Prepare the release
+
+Create the release namespace and sign in to the registry from your workstation.
+
+```sh
+kubectl create namespace otpki
+helm registry login hub.omnitrustregistry.com
+```
+
+Create an image pull Secret named `omnitrust-registry` in the `otpki` namespace, as referenced by the example values. Set `keycloakx.imagePullSecrets` if the Keycloak image also requires registry credentials.
+
+Download <a href="/deploy-examples/helm/examples/otpki-values.yaml" download="otpki-values.yaml">otpki-values.yaml</a> and, if you deploy Keycloak, <a href="/deploy-examples/helm/examples/keycloak-values.yaml" download="keycloak-values.yaml">keycloak-values.yaml</a>. Set your hostname, release image tag, database details, and OIDC issuer. With an external OIDC provider, register `https://<hostname>/auth/callback` as a callback URL.
+
+Create these Secrets in the release namespace for the features you use.
+
+| Secret | Keys |
+| --- | --- |
+| `otpki-env` | `OTPKI_BACKENDS_POSTGRES_URL`, `OTPKI_CRYPTO_ENCRYPTION_PASSWORD`, and `OTPKI_AUTH_DEFAULT_PROVIDER_CLIENT_SECRET`. Set `OTPKI_AUTH_DEFAULT_PROVIDER_X509_DIRECT_GRANT_ENABLED` to `false` for browser OIDC with the example configuration. |
+| `otpki-migrations` | `database-url` with a direct PostgreSQL connection for the migration owner. |
+| `keycloak-env` | `db-password`, `KC_BOOTSTRAP_ADMIN_PASSWORD`, `KEYCLOAK_SEED_ADMIN_PASSWORD`, and `KEYCLOAK_OTPKI_SERVICE_CLIENT_SECRET`. Use the same OIDC client secret in OTPKI and Keycloak. |
+
+### Routing and credentials
+
+- **Gateway API**. The example values attach to the `https` listener of a Gateway called `gateway`. Adjust the parent references for your cluster. If cert-manager manages the Gateway certificate, adapt the <a href="/deploy-examples/helm/examples/cert-manager-gateway.yaml" download="cert-manager-gateway.yaml">Gateway example</a> and apply it in the release namespace.
+- **Ingress**. Add the <a href="/deploy-examples/helm/examples/otpki-cert-manager-ingress-values.yaml" download="otpki-cert-manager-ingress-values.yaml">OTPKI Ingress values</a> and optional <a href="/deploy-examples/helm/examples/keycloak-cert-manager-ingress-values.yaml" download="keycloak-cert-manager-ingress-values.yaml">Keycloak Ingress values</a> after their respective base files. Set the matching hostname, Ingress class, TLS Secret name, and cert-manager issuer.
+- **Vault Agent**. Add the <a href="/deploy-examples/helm/examples/otpki-vault-values.yaml" download="otpki-vault-values.yaml">OTPKI Vault values</a> and optional <a href="/deploy-examples/helm/examples/keycloak-vault-values.yaml" download="keycloak-vault-values.yaml">Keycloak Vault values</a> after their respective base files. Set the Vault roles and paths for your environment.
+
+For a new Enterprise SaaS region, apply migrations and run `otpki-saas-admin --region <region> --initialize-empty-region` before starting OTPKI. Use separate migration-owner, runtime, and provisioner logins.
+
+## Install
+
+Run the Keycloak command first if you're deploying it. Set `KEYCLOAK_CHART_VERSION` and `OTPKI_CHART_VERSION` to the chart versions supplied by OmniTrust.
+
+```sh
+helm install keycloak oci://hub.omnitrustregistry.com/otpki-helm/keycloak \
+  --version "$KEYCLOAK_CHART_VERSION" --namespace otpki -f keycloak-values.yaml --wait
+helm install otpki oci://hub.omnitrustregistry.com/otpki-helm/otpki \
+  --version "$OTPKI_CHART_VERSION" --namespace otpki -f otpki-values.yaml --wait
+```
+
+Save the values files and any `--set` and `--set-file` options for upgrades. Check the deployment and open the OTPKI hostname to sign in.
+
+```sh
+helm status otpki --namespace otpki
+kubectl get pods --namespace otpki
+```
+
+## Upgrade
+
+Back up PostgreSQL before upgrading. The chart runs migrations before it upgrades the workload. A Helm rollback leaves the migrated schema in place.
+
+```sh
+helm upgrade otpki oci://hub.omnitrustregistry.com/otpki-helm/otpki \
+  --version "$OTPKI_CHART_VERSION" --namespace otpki -f otpki-values.yaml --wait
+```
+
+Set `OTPKI_CHART_VERSION` to the target version and update the workload image tag in the values file as needed. Reuse the saved values files and options in their original order. If you installed Keycloak, upgrade its release separately.
+
+## Uninstall
+
+```sh
+helm uninstall otpki --namespace otpki
+```
+
+If you installed Keycloak, run `helm uninstall keycloak --namespace otpki` as well. The workload charts use external PostgreSQL for persistent data. Preserve your database backups and OTPKI encryption password when moving an installation.
+
+## High availability
+
+Configure shared state before increasing `replicaCount`. Separate issuance, enrollment, and validation releases also need a shared message broker and consistent database and identity settings.

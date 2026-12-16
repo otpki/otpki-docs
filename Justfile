@@ -1,4 +1,4 @@
-set dotenv-load
+set dotenv-load := false
 
 # ------------------------------------------------------------------
 # Paths / Config
@@ -6,42 +6,51 @@ set dotenv-load
 
 root := justfile_directory()
 bin_path := root / "bin"
-tool_path := root / ".tool"
+tool_path := root / ".tool/bin"
 
 export PATH := tool_path + ":" + bin_path + ":" + env_var("PATH")
+export AQUA_ROOT_DIR := root / ".tool"
 
-default: check
+default:
+    @just --list
 
 shell:
     exec "${SHELL:-/bin/sh}" -i
 
 # -----------------------------
-# binny bootstrap + installs
+# aqua bootstrap + installs
 # -----------------------------
 
-# install binny into the tools directory
-binny:
-    mkdir -p {{ tool_path }}
-    test -x {{ tool_path }}/binny || curl -sSfL https://get.anchore.io/binny | sh -s -- -b {{ tool_path }}
+tools-dir:
+    mkdir -p "{{ tool_path }}"
 
-# install tools necessary to build the application
-tools:
-    {{ tool_path }}/binny install
+aqua: tools-dir
+    test -x "{{ tool_path }}/aqua" || curl -sSfL https://raw.githubusercontent.com/aquaproj/aqua-installer/v4.2.1/aqua-installer | bash
 
-# install npm dependencies
-install:
+tools: tools-aqua
+
+tools-aqua *packages: aqua
+    aqua install {{ packages }}
+
+npm-install:
     npm ci
 
-# TypeScript typecheck (tsc --noEmit via package.json)
+alias install := npm-install
+
+dev:
+    npm start
+
+format:
+    npm run format
+
 lint:
+    npm run lint
     npm run typecheck
 
-# production build (OpenAPI generation + docusaurus)
+lint-fix:
+    npm run lint:fix
+
 build:
     npm run build
 
-update:
-    #go get -u all && go mod tidy
-    {{ tool_path }}/buf dep update
-
-check: binny tools update
+check: tools npm-install lint build

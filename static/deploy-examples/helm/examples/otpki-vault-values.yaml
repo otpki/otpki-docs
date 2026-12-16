@@ -1,0 +1,40 @@
+# Apply after otpki-values.yaml. Helm replaces the env list.
+envFrom: []
+env:
+  - name: OTPKI_AUTH_DEFAULT_PROVIDER_ISSUER_URL
+    value: https://pki.example.com/kc/realms/otpki
+  - name: OTPKI_AUTH_DEFAULT_PROVIDER_X509_DIRECT_GRANT_ENABLED
+    value: "false"
+  - name: OTPKI_ENV_FILE
+    value: /vault/secrets/otpki.env
+
+serviceAccount:
+  name: otpki-vault
+  automount: true
+
+podAnnotations:
+  vault.hashicorp.com/agent-inject: "true"
+  vault.hashicorp.com/agent-pre-populate-only: "true"
+  vault.hashicorp.com/role: otpki
+  vault.hashicorp.com/agent-inject-secret-otpki.env: secret/data/otpki/runtime
+  vault.hashicorp.com/agent-inject-template-otpki.env: |
+    {{- with secret "secret/data/otpki/runtime" -}}
+    {{ .Data.data.dotenv }}
+    {{- end -}}
+
+migrations:
+  serviceAccountName: otpki-vault-migrations
+  automountServiceAccountToken: true
+  env:
+    - name: ATLAS_DB_URL_FILE
+      value: /vault/secrets/database-url
+  podAnnotations:
+    vault.hashicorp.com/agent-inject: "true"
+    vault.hashicorp.com/agent-pre-populate-only: "true"
+    vault.hashicorp.com/agent-inject-containers: atlas
+    vault.hashicorp.com/role: otpki-migrations
+    vault.hashicorp.com/agent-inject-secret-database-url: secret/data/otpki/migrations
+    vault.hashicorp.com/agent-inject-template-database-url: |
+      {{- with secret "secret/data/otpki/migrations" -}}
+      {{ .Data.data.url }}
+      {{- end -}}

@@ -1,10 +1,10 @@
-import type {ReactNode} from 'react';
-import clsx from 'clsx';
 import Link from '@docusaurus/Link';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
-import Layout from '@theme/Layout';
 import HomepageFeatures from '@site/src/components/HomepageFeatures';
 import Heading from '@theme/Heading';
+import Layout from '@theme/Layout';
+import clsx from 'clsx';
+import type {ReactNode} from 'react';
 
 import styles from './index.module.css';
 
@@ -23,7 +23,7 @@ function HomepageHeader() {
           </Heading>
           <p className={styles.heroSubtitle}>
             Use this site to learn about OTPKI, including its capabilities,
-            deployment, and versioned API reference material.
+            deployment, and public API.
           </p>
           <div className={styles.buttons}>
             <Link className={styles.primaryCta} to="/docs/intro">
@@ -35,7 +35,8 @@ function HomepageHeader() {
             <Link className={styles.secondaryCta} to="/docs/getting-started">
               <span className={styles.secondaryCtaTitle}>Getting Started</span>
               <span className={styles.secondaryCtaText}>
-                Learn how to deploy OTPKI and create a simple certificate authority
+                Learn how to deploy OTPKI and create a simple certificate
+                authority
               </span>
             </Link>
           </div>
@@ -43,9 +44,12 @@ function HomepageHeader() {
         <div className={styles.heroPanel}>
           <p className={styles.panelLabel}>Included in this site</p>
           <ul className={styles.panelList}>
-            <li>Overview content for administrators, operators, and integrators</li>
-            <li>Versioned documentation snapshots aligned to pinned OTPKI revisions</li>
-            <li>Generated OpenAPI documentation published with the docs build</li>
+            <li>
+              Overview content for administrators, operators, and integrators
+            </li>
+            <li>
+              Generated OpenAPI documentation published with the docs build
+            </li>
           </ul>
         </div>
       </div>
@@ -58,7 +62,8 @@ export default function Home(): ReactNode {
   return (
     <Layout
       title={siteConfig.title}
-      description="OTPKI product documentation covering orientation, operations, and versioned API reference material.">
+      description="OTPKI product documentation covering orientation, operations, and the public API."
+    >
       <HomepageHeader />
       <main>
         <HomepageFeatures />
